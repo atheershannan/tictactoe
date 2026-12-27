@@ -1,0 +1,235 @@
+From 2b9a2247561efe6f2dd855e1caa4f6bd8fb6325d Mon Sep 17 00:00:00 2001
+From: Atheer Shannan <atheershannan1011@gmail.com>
+Date: Sun, 27 Dec 2026 01:22:20 +0200
+Subject: [PATCH] tictactoe: add Smart Tic-Tac-Toe package, board files and
+ defconfig
+
+---
+ board/tictactoe/config_5.txt                  | 21 +++++++
+ .../rootfs-overlay/etc/init.d/S30spi          | 19 ++++++
+ .../rootfs-overlay/etc/init.d/S99tictactoe    | 32 ++++++++++
+ configs/tictactoe_rpi5_defconfig              | 62 +++++++++++++++++++
+ package/Config.in                             |  1 +
+ package/tictactoe/Config.in                   |  7 +++
+ package/tictactoe/tictactoe.mk                | 21 +++++++
+ 7 files changed, 163 insertions(+)
+ create mode 100644 board/tictactoe/config_5.txt
+ create mode 100755 board/tictactoe/rootfs-overlay/etc/init.d/S30spi
+ create mode 100755 board/tictactoe/rootfs-overlay/etc/init.d/S99tictactoe
+ create mode 100644 configs/tictactoe_rpi5_defconfig
+ create mode 100644 package/tictactoe/Config.in
+ create mode 100644 package/tictactoe/tictactoe.mk
+
+diff --git a/board/tictactoe/config_5.txt b/board/tictactoe/config_5.txt
+new file mode 100644
+index 00000000..a4047af7
+--- /dev/null
++++ b/board/tictactoe/config_5.txt
+@@ -0,0 +1,21 @@
++# Please note that this is only a sample, we recommend you to change it to fit
++# your needs.
++# You should override this file using BR2_PACKAGE_RPI_FIRMWARE_CONFIG_FILE.
++# See http://buildroot.org/manual.html#rootfs-custom
++# and http://elinux.org/RPiconfig for a description of config.txt syntax
++
++kernel=Image
++
++# To use an external initramfs file
++#initramfs rootfs.cpio.gz
++
++# Disable overscan assuming the display supports displaying the full resolution
++# If the text shown on the screen disappears off the edge, comment this out
++disable_overscan=1
++
++# Enable UART0 for serial console on ttyAMA0
++dtparam=uart0=on
++enable_rp1_uart=1
++
++# Tic-Tac-Toe: SPI0 for the WS2812B LEDs
++dtparam=spi=on
+diff --git a/board/tictactoe/rootfs-overlay/etc/init.d/S30spi b/board/tictactoe/rootfs-overlay/etc/init.d/S30spi
+new file mode 100755
+index 00000000..d913e5c9
+--- /dev/null
++++ b/board/tictactoe/rootfs-overlay/etc/init.d/S30spi
+@@ -0,0 +1,19 @@
++#!/bin/sh
++# Load the SPI drivers: spidev is not loaded by default.
++# Pi 5: SPI0 is a DesignWare controller in the RP1 -> spi-dw-mmio, then spidev.
++
++case "$1" in
++start)
++    printf "Loading SPI drivers: "
++    modprobe spi-dw-mmio
++    modprobe spidev
++    if [ -e /dev/spidev0.0 ]; then echo "OK"; else echo "FAIL"; fi
++    ;;
++stop)
++    ;;
++*)
++    echo "Usage: $0 {start|stop}"
++    exit 1
++    ;;
++esac
++exit 0
+diff --git a/board/tictactoe/rootfs-overlay/etc/init.d/S99tictactoe b/board/tictactoe/rootfs-overlay/etc/init.d/S99tictactoe
+new file mode 100755
+index 00000000..fe703ff5
+--- /dev/null
++++ b/board/tictactoe/rootfs-overlay/etc/init.d/S99tictactoe
+@@ -0,0 +1,32 @@
++#!/bin/sh
++# Start the game at boot, after /dev/spidev0.0 exists (FR-9).
++
++DAEMON=/usr/bin/tictactoe
++
++case "$1" in
++start)
++    printf "Starting tictactoe: "
++    i=0
++    while [ ! -e /dev/spidev0.0 ] && [ $i -lt 50 ]; do
++        sleep 0.1
++        i=$((i + 1))
++    done
++    start-stop-daemon -S -b -q -x "$DAEMON"
++    echo "OK"
++    ;;
++stop)
++    printf "Stopping tictactoe: "
++    start-stop-daemon -K -q -x "$DAEMON"
++    echo "OK"
++    ;;
++restart)
++    "$0" stop
++    sleep 1
++    "$0" start
++    ;;
++*)
++    echo "Usage: $0 {start|stop|restart}"
++    exit 1
++    ;;
++esac
++exit 0
+diff --git a/configs/tictactoe_rpi5_defconfig b/configs/tictactoe_rpi5_defconfig
+new file mode 100644
+index 00000000..739b01c7
+--- /dev/null
++++ b/configs/tictactoe_rpi5_defconfig
+@@ -0,0 +1,62 @@
++BR2_aarch64=y
++BR2_cortex_a76=y
++BR2_TOOLCHAIN_EXTERNAL=y
++BR2_TOOLCHAIN_EXTERNAL_BOOTLIN=y
++BR2_TOOLCHAIN_EXTERNAL_BOOTLIN_AARCH64_GLIBC_STABLE=y
++BR2_TOOLCHAIN_EXTERNAL_GDB_SERVER_COPY=y
++BR2_TARGET_OPTIMIZATION="-mcpu=cortex-a76"
++BR2_GLOBAL_PATCH_DIR="board/raspberrypi/patches"
++BR2_DOWNLOAD_FORCE_CHECK_HASHES=y
++BR2_TARGET_GENERIC_ROOT_PASSWD="root"
++BR2_SYSTEM_DHCP="eth0"
++BR2_ROOTFS_OVERLAY="board/raspberrypi5/logtel-overlay board/tictactoe/rootfs-overlay"
++BR2_ROOTFS_POST_BUILD_SCRIPT="board/raspberrypi5/post-build.sh"
++BR2_ROOTFS_POST_IMAGE_SCRIPT="board/raspberrypi5/post-image.sh"
++BR2_LINUX_KERNEL=y
++BR2_LINUX_KERNEL_CUSTOM_TARBALL=y
++BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="$(call github,raspberrypi,linux,21b410140c47ffab5668399f6f143c7d7b935c8b)/linux-21b410140c47ffab5668399f6f143c7d7b935c8b.tar.gz"
++BR2_LINUX_KERNEL_PATCH="logtelPatches/linux"
++BR2_LINUX_KERNEL_DEFCONFIG="bcm2712"
++BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="board/raspberrypi/linux-4k-page-size.fragment"
++BR2_LINUX_KERNEL_DTS_SUPPORT=y
++BR2_LINUX_KERNEL_INTREE_DTS_NAME="broadcom/bcm2712-rpi-5-b broadcom/bcm2712d0-rpi-5-b broadcom/bcm2712-rpi-500"
++BR2_LINUX_KERNEL_NEEDS_HOST_OPENSSL=y
++BR2_PACKAGE_BUSYBOX_SHOW_OTHERS=y
++BR2_PACKAGE_XZ=y
++BR2_PACKAGE_SPIDEV_TEST=y
++BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI=y
++BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI_BT=y
++BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI_WIFI=y
++BR2_PACKAGE_RPI_FIRMWARE=y
++BR2_PACKAGE_RPI_FIRMWARE_CONFIG_FILE="board/tictactoe/config_5.txt"
++BR2_PACKAGE_RPI_FIRMWARE_CMDLINE_FILE="board/raspberrypi5/cmdline_5.txt"
++BR2_PACKAGE_I2C_TOOLS=y
++BR2_PACKAGE_LIBGPIOD=y
++BR2_PACKAGE_LIBGPIOD_TOOLS=y
++BR2_PACKAGE_IW=y
++BR2_PACKAGE_WIRELESS_REGDB=y
++BR2_PACKAGE_WPA_SUPPLICANT=y
++BR2_PACKAGE_WPA_SUPPLICANT_WEXT=y
++BR2_PACKAGE_WPA_SUPPLICANT_WIRED=y
++BR2_PACKAGE_WPA_SUPPLICANT_IBSS_RSN=y
++BR2_PACKAGE_WPA_SUPPLICANT_OVERRIDES=y
++BR2_PACKAGE_WPA_SUPPLICANT_AUTOSCAN=y
++BR2_PACKAGE_WPA_SUPPLICANT_HOTSPOT=y
++BR2_PACKAGE_WPA_SUPPLICANT_DEBUG_SYSLOG=y
++BR2_PACKAGE_WPA_SUPPLICANT_WPS=y
++BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
++BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
++BR2_PACKAGE_WPA_SUPPLICANT_WPA_CLIENT_SO=y
++BR2_PACKAGE_WPA_SUPPLICANT_PASSPHRASE=y
++BR2_PACKAGE_WPA_SUPPLICANT_WEP=y
++BR2_PACKAGE_KMOD=y
++BR2_PACKAGE_KMOD_TOOLS=y
++BR2_TARGET_ROOTFS_EXT2=y
++BR2_TARGET_ROOTFS_EXT2_4=y
++BR2_TARGET_ROOTFS_EXT2_SIZE="120M"
++# BR2_TARGET_ROOTFS_TAR is not set
++BR2_PACKAGE_HOST_DOSFSTOOLS=y
++BR2_PACKAGE_HOST_GENIMAGE=y
++BR2_PACKAGE_HOST_KMOD_XZ=y
++BR2_PACKAGE_HOST_MTOOLS=y
++BR2_PACKAGE_TICTACTOE=y
+diff --git a/package/Config.in b/package/Config.in
+index 96a2c77e..591b970a 100644
+--- a/package/Config.in
++++ b/package/Config.in
+@@ -298,6 +298,7 @@ menu "Games"
+ 	source "package/stella/Config.in"
+ 	source "package/supertux/Config.in"
+ 	source "package/supertuxkart/Config.in"
++	source "package/tictactoe/Config.in"
+ 	source "package/xorcurses/Config.in"
+ endmenu
+ 
+diff --git a/package/tictactoe/Config.in b/package/tictactoe/Config.in
+new file mode 100644
+index 00000000..7ba5f2ef
+--- /dev/null
++++ b/package/tictactoe/Config.in
+@@ -0,0 +1,7 @@
++config BR2_PACKAGE_TICTACTOE
++	bool "tictactoe"
++	depends on BR2_TOOLCHAIN_HAS_THREADS
++	select BR2_PACKAGE_LIBGPIOD
++	help
++	  Smart Tic-Tac-Toe board game with real-time hints
++	  (reed switches, WS2812B LEDs over SPI, Raspberry Pi 5).
+diff --git a/package/tictactoe/tictactoe.mk b/package/tictactoe/tictactoe.mk
+new file mode 100644
+index 00000000..44434a75
+--- /dev/null
++++ b/package/tictactoe/tictactoe.mk
+@@ -0,0 +1,21 @@
++################################################################################
++#
++# tictactoe
++#
++################################################################################
++
++TICTACTOE_VERSION = main
++TICTACTOE_SITE = https://github.com/atheershannan/tictactoe.git
++TICTACTOE_SITE_METHOD = git
++TICTACTOE_DEPENDENCIES = libgpiod
++
++define TICTACTOE_BUILD_CMDS
++	$(MAKE) $(TARGET_CONFIGURE_OPTS) -C $(@D)/src all
++endef
++
++define TICTACTOE_INSTALL_TARGET_CMDS
++	$(INSTALL) -D -m 0755 $(@D)/src/tictactoe $(TARGET_DIR)/usr/bin/tictactoe
++	$(INSTALL) -D -m 0755 $(@D)/src/tictactoe-hwtest $(TARGET_DIR)/usr/bin/tictactoe-hwtest
++endef
++
++$(eval $(generic-package))
+-- 
+2.52.0
+
