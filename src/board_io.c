@@ -5,7 +5,7 @@
 #define CONSUMER "tictactoe"
 
 /* Order = bit order of the mask: squares 1-9, HINT, NEW GAME */
-static unsigned int offsets[BIO_NUM_INPUTS] = { 4, 5, 6, 12, 13, 16, 17, 22, 27, 23, 24 };
+static unsigned int offsets[BIO_NUM_INPUTS] = { 4, 22, 16, 17, 5, 13, 27, 6, 12, 26, 20 };
 
 static struct gpiod_chip *chip;
 static struct gpiod_line_bulk lines;

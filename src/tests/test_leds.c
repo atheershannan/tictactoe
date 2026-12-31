@@ -47,7 +47,7 @@ int main(void)
     CHECK(max <= 255 * LEDS_BRIGHTNESS_PCT / 100, "brightness never above 25 %");
 
     rgb_t chain[WS_MAX_LEDS];
-    CHECK(leds_to_chain(sq, chain) == 9, "breadboard map: chain of 9");
+    CHECK(leds_to_chain(sq, chain) == 46, "board map: chain of 46 LEDs");
 
     printf("\n%s (%d failed)\n", fails ? "LED tests FAILED" : "LED tests PASSED", fails);
     return fails ? 1 : 0;

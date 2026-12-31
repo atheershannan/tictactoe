@@ -2,11 +2,15 @@
 #include <string.h>
 #include "leds.h"
 
-/* Chain position of each square (square 1 = index 0).
- * Breadboard test: the first 9 LEDs of the strip.
- * On the board, change this to the LED under the centre of each square,
- * e.g. an uncut strip laid in a serpentine. */
-static const int SQUARE_TO_CHAIN[9] = { 0, 1, 2, 3, 4, 5, 6, 7, 8 };
+/* LEDs under each square, as positions in the chain (0 = first LED after the
+ * input end). Measured on the board on Dec 30, 2026; some squares have two LEDs.
+ * -1 = no second LED. The strip is not cut: LEDs between squares stay off. */
+#define LEDS_PER_SQUARE 2
+static const int SQUARE_LEDS[9][LEDS_PER_SQUARE] = {
+    { 45, -1 }, { 42, -1 }, { 40, -1 },   /* top row:    LED 46 | 43    | 41    */
+    { 26, 27 }, { 23, 24 }, { 20, 21 },   /* middle row: 27-28  | 24-25 | 21-22 */
+    {  7, -1 }, {  4,  5 }, {  1,  2 },   /* bottom row: LED 8  | 5-6   | 2-3   */
+};
 
 static const rgb_t OFF    = {   0,   0,   0 };
 static const rgb_t BLUE   = {   0,   0, 255 };   /* X */
@@ -98,10 +102,14 @@ int leds_to_chain(const rgb_t squares[9], rgb_t chain[WS_MAX_LEDS])
 
     memset(chain, 0, sizeof(rgb_t) * WS_MAX_LEDS);
     for (int i = 0; i < 9; i++) {
-        int pos = SQUARE_TO_CHAIN[i];
-        chain[pos] = squares[i];
-        if (pos + 1 > len)
-            len = pos + 1;
+        for (int k = 0; k < LEDS_PER_SQUARE; k++) {
+            int pos = SQUARE_LEDS[i][k];
+            if (pos < 0 || pos >= WS_MAX_LEDS)
+                continue;
+            chain[pos] = squares[i];
+            if (pos + 1 > len)
+                len = pos + 1;
+        }
     }
     return len;
 }
