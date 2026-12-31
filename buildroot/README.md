@@ -41,5 +41,5 @@ TICTACTOE_OVERRIDE_SRCDIR = /path/to/tictactoe
 ## Verified
 
 Checked against the original course archive `rpi-buildroot-2026.08.tar.gz`:
-`patch -p1 --dry-run` applies all 7 files, and `configs/trn_raspberrypi5_defconfig`
+`patch -p1 --dry-run` applies all 8 files, and `configs/trn_raspberrypi5_defconfig`
 and `board/raspberrypi5/` are unchanged (only a local Wi-Fi setting differs, which is not part of the patch).
