@@ -1,4 +1,4 @@
-From 2b9a2247561efe6f2dd855e1caa4f6bd8fb6325d Mon Sep 17 00:00:00 2001
+From 75567dd055ea3ebb8818ad092df9eafd55d989cc Mon Sep 17 00:00:00 2001
 From: Atheer Shannan <atheershannan1011@gmail.com>
 Date: Sun, 27 Dec 2026 01:22:20 +0200
 Subject: [PATCH] tictactoe: add Smart Tic-Tac-Toe package, board files and
@@ -205,7 +205,7 @@ index 00000000..7ba5f2ef
 +	  (reed switches, WS2812B LEDs over SPI, Raspberry Pi 5).
 diff --git a/package/tictactoe/tictactoe.mk b/package/tictactoe/tictactoe.mk
 new file mode 100644
-index 00000000..44434a75
+index 00000000..5e678ac5
 --- /dev/null
 +++ b/package/tictactoe/tictactoe.mk
 @@ -0,0 +1,21 @@
@@ -215,7 +215,7 @@ index 00000000..44434a75
 +#
 +################################################################################
 +
-+TICTACTOE_VERSION = main
++TICTACTOE_VERSION = v1.0
 +TICTACTOE_SITE = https://github.com/atheershannan/tictactoe.git
 +TICTACTOE_SITE_METHOD = git
 +TICTACTOE_DEPENDENCIES = libgpiod
