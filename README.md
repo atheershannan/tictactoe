@@ -35,7 +35,7 @@ sudo dd if=output/images/sdcard.img of=/dev/sdX bs=4M status=progress conv=fsync
 sudo eject /dev/sdX
 ```
 
-At boot, `/etc/init.d/S30spi` loads the SPI drivers and `/etc/init.d/S99tictactoe` starts the game.
+At boot, `/etc/init.d/S30spi` loads the SPI drivers and `/etc/init.d/S99monit` starts monit, which starts the game and starts it again if it stops (checked every 5 s).
 Messages and response-time statistics go to syslog (`/var/log/messages`).
 
 | Command on the Pi | Purpose |
@@ -61,4 +61,5 @@ make test
 | spidev (`/dev/spidev0.0`) | Driving the WS2812B LEDs | On the Pi 5 the GPIO, PWM and PCM blocks sit in the RP1 chip, so the classic `rpi_ws281x` method is only experimental there. The SPI controller produces the LED bit timing: each LED bit is sent as 3 SPI bits at 2.4 MHz |
 | POSIX threads, `SCHED_FIFO`, `mlockall` | A 10 ms scan thread and a logic thread | Predictable response time under 50 ms |
 | syslog | Messages and response-time statistics | Standard logger instead of writing our own, as the course recommends |
+| monit | Starts the game and restarts it if it stops | Ready-made process monitor instead of writing our own watchdog, as the course recommends |
 | Own C code | WS2812B encoding, move state machine, minimax hint | Small, testable on the PC without hardware |

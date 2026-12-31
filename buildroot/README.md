@@ -15,8 +15,9 @@ It adds only build instructions – no `output/` or `dl/`:
 | `package/tictactoe/tictactoe.mk` | Generic package: source from this GitHub repository, builds `src/` |
 | `board/tictactoe/config_5.txt` | The course `config_5.txt` plus `dtparam=spi=on` |
 | `board/tictactoe/rootfs-overlay/etc/init.d/S30spi` | Loads `spi-dw-mmio` and `spidev` at boot |
-| `board/tictactoe/rootfs-overlay/etc/init.d/S99tictactoe` | Starts the game at boot |
-| `configs/tictactoe_rpi5_defconfig` | `trn_raspberrypi5_defconfig` + our overlay, `config_5.txt` and package |
+| `board/tictactoe/rootfs-overlay/etc/init.d/S99monit` | Starts monit at boot |
+| `board/tictactoe/rootfs-overlay/etc/monitrc` | monit starts the game and restarts it if it stops |
+| `configs/tictactoe_rpi5_defconfig` | `trn_raspberrypi5_defconfig` + our overlay, `config_5.txt`, the package and monit |
 
 ## Apply and build
 

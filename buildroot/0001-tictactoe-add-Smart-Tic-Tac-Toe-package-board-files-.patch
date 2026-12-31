@@ -1,4 +1,4 @@
-From 75567dd055ea3ebb8818ad092df9eafd55d989cc Mon Sep 17 00:00:00 2001
+From 78d9af0a02ca6b02bf5c0419102d584d662a7327 Mon Sep 17 00:00:00 2001
 From: Atheer Shannan <atheershannan1011@gmail.com>
 Date: Sun, 27 Dec 2026 01:22:20 +0200
 Subject: [PATCH] tictactoe: add Smart Tic-Tac-Toe package, board files and
@@ -7,15 +7,17 @@ Subject: [PATCH] tictactoe: add Smart Tic-Tac-Toe package, board files and
 ---
  board/tictactoe/config_5.txt                  | 21 +++++++
  .../rootfs-overlay/etc/init.d/S30spi          | 19 ++++++
- .../rootfs-overlay/etc/init.d/S99tictactoe    | 32 ++++++++++
- configs/tictactoe_rpi5_defconfig              | 62 +++++++++++++++++++
+ .../rootfs-overlay/etc/init.d/S99monit        | 31 +++++++++
+ board/tictactoe/rootfs-overlay/etc/monitrc    | 17 +++++
+ configs/tictactoe_rpi5_defconfig              | 63 +++++++++++++++++++
  package/Config.in                             |  1 +
  package/tictactoe/Config.in                   |  7 +++
  package/tictactoe/tictactoe.mk                | 21 +++++++
- 7 files changed, 163 insertions(+)
+ 8 files changed, 180 insertions(+)
  create mode 100644 board/tictactoe/config_5.txt
  create mode 100755 board/tictactoe/rootfs-overlay/etc/init.d/S30spi
- create mode 100755 board/tictactoe/rootfs-overlay/etc/init.d/S99tictactoe
+ create mode 100755 board/tictactoe/rootfs-overlay/etc/init.d/S99monit
+ create mode 100644 board/tictactoe/rootfs-overlay/etc/monitrc
  create mode 100644 configs/tictactoe_rpi5_defconfig
  create mode 100644 package/tictactoe/Config.in
  create mode 100644 package/tictactoe/tictactoe.mk
@@ -72,31 +74,31 @@ index 00000000..d913e5c9
 +    ;;
 +esac
 +exit 0
-diff --git a/board/tictactoe/rootfs-overlay/etc/init.d/S99tictactoe b/board/tictactoe/rootfs-overlay/etc/init.d/S99tictactoe
+diff --git a/board/tictactoe/rootfs-overlay/etc/init.d/S99monit b/board/tictactoe/rootfs-overlay/etc/init.d/S99monit
 new file mode 100755
-index 00000000..fe703ff5
+index 00000000..562e8da7
 --- /dev/null
-+++ b/board/tictactoe/rootfs-overlay/etc/init.d/S99tictactoe
-@@ -0,0 +1,32 @@
++++ b/board/tictactoe/rootfs-overlay/etc/init.d/S99monit
+@@ -0,0 +1,31 @@
 +#!/bin/sh
-+# Start the game at boot, after /dev/spidev0.0 exists (FR-9).
-+
-+DAEMON=/usr/bin/tictactoe
++# Start monit at boot. monit starts the game and starts it again if it stops.
 +
 +case "$1" in
 +start)
-+    printf "Starting tictactoe: "
-+    i=0
-+    while [ ! -e /dev/spidev0.0 ] && [ $i -lt 50 ]; do
-+        sleep 0.1
-+        i=$((i + 1))
++    printf "Starting monit: "
++    # wait up to 10 s for the SPI device that the game needs
++    for i in 1 2 3 4 5 6 7 8 9 10; do
++        [ -e /dev/spidev0.0 ] && break
++        sleep 1
 +    done
-+    start-stop-daemon -S -b -q -x "$DAEMON"
-+    echo "OK"
++    # monit refuses a control file that others can read
++    chmod 600 /etc/monitrc
++    /usr/bin/monit -c /etc/monitrc && echo "OK" || echo "FAIL"
 +    ;;
 +stop)
-+    printf "Stopping tictactoe: "
-+    start-stop-daemon -K -q -x "$DAEMON"
++    printf "Stopping monit: "
++    /usr/bin/monit -c /etc/monitrc quit
++    start-stop-daemon -K -q -p /var/run/tictactoe.pid
 +    echo "OK"
 +    ;;
 +restart)
@@ -109,13 +111,35 @@ index 00000000..fe703ff5
 +    exit 1
 +    ;;
 +esac
-+exit 0
+diff --git a/board/tictactoe/rootfs-overlay/etc/monitrc b/board/tictactoe/rootfs-overlay/etc/monitrc
+new file mode 100644
+index 00000000..efb2ce79
+--- /dev/null
++++ b/board/tictactoe/rootfs-overlay/etc/monitrc
+@@ -0,0 +1,17 @@
++# monit configuration for the Smart Tic-Tac-Toe board.
++# monit starts the game and starts it again if it stops.
++
++set daemon 5                          # check every 5 seconds
++set log syslog                        # messages go to /var/log/messages
++set pidfile /var/run/monit.pid
++set idfile /var/run/monit.id
++set statefile /var/run/monit.state
++
++# Local control interface for "monit status", "monit stop tictactoe" and so on
++set httpd port 2812 and
++    use address localhost
++    allow localhost
++
++check process tictactoe with pidfile /var/run/tictactoe.pid
++    start program = "/sbin/start-stop-daemon -S -b -m -p /var/run/tictactoe.pid -x /usr/bin/tictactoe"
++    stop program  = "/sbin/start-stop-daemon -K -p /var/run/tictactoe.pid"
 diff --git a/configs/tictactoe_rpi5_defconfig b/configs/tictactoe_rpi5_defconfig
 new file mode 100644
-index 00000000..739b01c7
+index 00000000..b13ad3d5
 --- /dev/null
 +++ b/configs/tictactoe_rpi5_defconfig
-@@ -0,0 +1,62 @@
+@@ -0,0 +1,63 @@
 +BR2_aarch64=y
 +BR2_cortex_a76=y
 +BR2_TOOLCHAIN_EXTERNAL=y
@@ -178,6 +202,7 @@ index 00000000..739b01c7
 +BR2_PACKAGE_HOST_KMOD_XZ=y
 +BR2_PACKAGE_HOST_MTOOLS=y
 +BR2_PACKAGE_TICTACTOE=y
++BR2_PACKAGE_MONIT=y
 diff --git a/package/Config.in b/package/Config.in
 index 96a2c77e..591b970a 100644
 --- a/package/Config.in
